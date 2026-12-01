@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "status": "APPROVED",
+  "reviewed_by": "Alexandra",
+  "reviewed_at": "2026-11-27",
+  "files": [
+    {
+      "filename": "whole_cortex_observations.csv",
+      "sha256": "1cbf18cfeaf7d2661dace733fa8aea29388ada7ba800ac0463844fd58d40d997",
+      "row_count": 54
+    },
+    {
+      "filename": "v1_observations.csv",
+      "sha256": "3a1e5ae58fc1bdec7e991561411fddcfb9d1057163f21210bb16f1eb1de4dc26",
+      "row_count": 22
+    },
+    {
+      "filename": "whole_cortex_individual_observations.csv",
+      "sha256": "947e62f907d3e5a78d7b10e371e35f9b6ebbfaf1cfad1724105d15fbaed047b0",
+      "row_count": 8
+    },
+    {
+      "filename": "v1_individual_observations.csv",
+      "sha256": "6e915b388484af4aeded1ca56083fb60ba01bdfad4c339804f5b72440542f8b4",
+      "row_count": 36
+    },
+    {
+      "filename": "paired_relative_to_hh.csv",
+      "sha256": "9d0185342bd9e219d5b3b38be51a8e4ea849caf0dab5dd5057001634bce46265",
+      "row_count": 14
+    }
+  ]
+}
