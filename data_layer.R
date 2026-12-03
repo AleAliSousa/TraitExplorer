@@ -488,7 +488,8 @@ category_value <- function(x, blank) { x <- as.character(x); x[is.na(x) | !nzcha
 # report, species and label: the mean of the report's served points (as the table's
 # within-report rule); n is the sum of the printed n, else the number of points.
 ROUTE_REGION_DATASETS <- c(GLI = "Grey-level index", weights = "Brain-part weights",
-                           cortical_layers = "Cortical layer thickness")
+                           cortical_layers = "Cortical layer thickness",
+                           cell_morphology = "Cell type, size & morphology")
 GLI_STRATA <- c("all_layers", "supragranular", "granular", "infragranular",
                 "layerII", "layerIII", "layerV", "layerVI")
 route_region_tables <- function(force = FALSE) {
@@ -528,6 +529,20 @@ route_region_tables <- function(force = FALSE) {
       measure = paste0(ifelse(grepl("_Thickness_prop", d$trait), "proportional thickness", "absolute thickness"),
                        ifelse(newborn, " (newborn)", "")),
       value = d$value, unit = d$unit, source = d$source, n_specimens = d$n, stringsAsFactors = FALSE)
+  }
+  # Cell type, size & morphology (data repo step 23): the served numeric reports; region, layer, cell
+  # type and measure of each label from the dataset's vocabulary (_keys/vocabulary/cell_morphology/).
+  # Only central values are served, so dispersion rows (SD, SEM, min, max, CV) are no longer listed.
+  d <- a[a$dataset == ROUTE_REGION_DATASETS[["cell_morphology"]] & !is.na(a$value), ]
+  if (nrow(d)) {
+    v <- read_gh_csv("_keys/vocabulary/cell_morphology/cell_morphology_labels.csv", force)
+    if (nrow(v) && all(c("label", "region", "layer", "cell_type", "measure") %in% names(v))) {
+      k <- match(d$trait, v$label); d <- d[!is.na(k), ]; k <- k[!is.na(k)]
+      blank <- function(x) { x <- as.character(x); x[is.na(x)] <- ""; x }
+      out$cell_morphology <- data.frame(Species = d$Species, region = blank(v$region[k]), layer = blank(v$layer[k]),
+        cell_type = blank(v$cell_type[k]), measure = blank(v$measure[k]), unit = d$unit, value = d$value,
+        source = d$source, n = d$n, stringsAsFactors = FALSE)
+    }
   }
   out
 }
@@ -585,7 +600,7 @@ load_trait_data <- function(tree, compiled, force = FALSE) {
   }
 
   # Domains whose merge folder was retired in favour of the one route (data repo
-  # steps 16-18) are rebuilt from the data points in the shape of the old merge table.
+  # steps 16-18 and 23) are rebuilt from the data points in the shape of the old merge table.
   route_tables <- route_region_tables(force)
   for (dm in names(route_tables)) if (is.null(region_tables[[dm]])) region_tables[[dm]] <- route_tables[[dm]]
 
