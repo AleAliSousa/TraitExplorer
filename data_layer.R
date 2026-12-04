@@ -489,7 +489,9 @@ category_value <- function(x, blank) { x <- as.character(x); x[is.na(x) | !nzcha
 # within-report rule); n is the sum of the printed n, else the number of points.
 ROUTE_REGION_DATASETS <- c(GLI = "Grey-level index", weights = "Brain-part weights",
                            cortical_layers = "Cortical layer thickness",
-                           cell_morphology = "Cell type, size & morphology")
+                           cell_morphology = "Cell type, size & morphology",
+                           cerebral_metabolic_rate = "Cerebral metabolic rate",
+                           cortical_areas = "Cortical areas & surfaces")
 GLI_STRATA <- c("all_layers", "supragranular", "granular", "infragranular",
                 "layerII", "layerIII", "layerV", "layerVI")
 route_region_tables <- function(force = FALSE) {
@@ -544,6 +546,23 @@ route_region_tables <- function(force = FALSE) {
         source = d$source, n = d$n, stringsAsFactors = FALSE)
     }
   }
+  # Cerebral metabolic rate (data repo step 25): one row per species, region and measure, as the merge table was:
+  # the mean of the reports (the served value), n_studies the number of reports, the reports as its sources.
+  # Region and measure are the parts of the label "<Region>_<Measure> (<Units>)".
+  d <- a[a$dataset == ROUTE_REGION_DATASETS[["cerebral_metabolic_rate"]] & !is.na(a$value) &
+         grepl("^.+_(CMRgl|CMRO2|CBF) \\([^)]*\\)$", a$trait), ]
+  if (nrow(d)) {
+    g <- split(d, paste(d$Species, d$trait, sep = "\r"))
+    out$cerebral_metabolic_rate <- do.call(rbind, lapply(g, function(x) data.frame(
+      Species = x$Species[1], Region = sub("_(CMRgl|CMRO2|CBF) \\(.*$", "", x$trait[1]),
+      Measure = sub("^.*_(CMRgl|CMRO2|CBF) \\(.*$", "\\1", x$trait[1]), Units = x$unit[1], Value = mean(x$value),
+      Primary_references = paste(sort(unique(x$source)), collapse = "; "), n_studies = nrow(x), stringsAsFactors = FALSE)))
+    rownames(out$cerebral_metabolic_rate) <- NULL
+  }
+  # Cortical areas & surfaces (data repo step 25): the served reports; the label is the standardized term.
+  d <- a[a$dataset == ROUTE_REGION_DATASETS[["cortical_areas"]] & !is.na(a$value), ]
+  if (nrow(d)) out$cortical_areas <- data.frame(Species = d$Species, Standardized_Term = d$trait, value = d$value,
+                                                source = d$source, n = d$n, stringsAsFactors = FALSE)
   out
 }
 
