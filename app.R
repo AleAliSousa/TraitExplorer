@@ -467,7 +467,7 @@ ui <- fluidPage(
           br(),
           div(class = "rule-box",
             strong("Nothing is pooled or edited. "),
-            "Record a decision in _keys/variable_canonical.csv (supersede / keep_separate); ",
+            "Record a decision in __compiled/label_decisions.csv (keep_separate / structure_alias); ",
             "it then appears in the Decision column."),
           downloadButton("tr_download_pairs", "Download candidate pairs (CSV)", class = "btn btn-sm btn-primary btn-download"),
           width = 3
@@ -727,7 +727,7 @@ ui <- fluidPage(
         h4("Structure Profile"),
         p("For one species, every structure-level value held for one kind of measurement on one unit scale, optionally as a % of a reference (e.g. weighed whole-brain mass) and beside up to three other species. Complements Region Comparison, which plots one measurement against another."),
         h4("Trait Reconciliation"),
-        p("Pairs of variables that look like the same trait from different sources, compared species by species, with a reconciled view that applies a precedence order you choose (first available wins) and names the source of each value. Nothing is averaged or edited; decisions belong in _keys/variable_canonical.csv."),
+        p("Pairs of variables that look like the same trait from different sources, compared species by species, with a reconciled view that applies a precedence order you choose (first available wins) and names the source of each value. Nothing is averaged or edited; decisions belong in __compiled/label_decisions.csv."),
         h4("Search Behavior"),
         p("All search boxes perform multi-term matching (AND logic): entering 'Pan troglodytes sleep' returns records that match all terms across all fields.")
       )

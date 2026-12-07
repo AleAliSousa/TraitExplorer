@@ -659,12 +659,12 @@ load_trait_data <- function(tree, compiled, force = FALSE) {
 # --------------------------------------------------
 # The values are the compiled table itself: the same rows, labels and datasets
 # the Evo-M1 app shows, because both apps read the one file. TraitExplorer no
-# longer carries a port of the app's loader or reads a feed list. One
-# consequence: the compiled table has the supersede step
-# (_keys/variable_canonical.csv) applied, so a raw trait-table column that a
-# merge supersedes is shown under the merge's label, or not at all where the
-# merge covers the species; the decision on record is still shown next to
-# each pair.
+# longer carries a port of the app's loader or reads a feed list. Every
+# source column is served under its compiled label (data repository step 30:
+# the map, __compiled/item_columns.csv, and fill-only derived traits,
+# __compiled/derived_traits.csv; _keys/variable_canonical.csv is retired). The
+# owner's decisions on pairs of labels (keep_separate, structure_alias) are in
+# __compiled/label_decisions.csv and are shown next to each pair.
 
 load_harmonized_values <- function(compiled, force = FALSE) {
   values <- data.frame(Species = compiled$Species, Dataset = compiled$Dataset, Variable = compiled$Variable,
@@ -673,12 +673,12 @@ load_harmonized_values <- function(compiled, force = FALSE) {
                        Hemispheres = compiled$Hemispheres, stringsAsFactors = FALSE)
   values <- values[!is.na(values$Value) & nzchar(values$Value) & values$Value != "NA", , drop = FALSE]
   vardef <- read_gh_csv("_keys/variable_definitions.csv", force)
-  canon  <- read_gh_csv("_keys/variable_canonical.csv", force)
+  decisions <- read_gh_csv("__compiled/label_decisions.csv", force)
   if (!nrow(vardef)) vardef <- NULL
   first <- values[!duplicated(values$Variable), c("Variable", "Dataset")]
   meta <- sr_label_meta(first$Variable, first$Dataset, vardef)
   srows <- sr_structure_rows(values, meta)
-  cands <- tryCatch(sr_candidates(values, meta, canon), error = function(e) {
+  cands <- tryCatch(sr_candidates(values, meta, decisions), error = function(e) {
     message("Reconciliation candidates not built: ", conditionMessage(e)); data.frame()
   })
   list(values = values, meta = meta, structure_rows = srows,
