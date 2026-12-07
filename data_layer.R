@@ -488,6 +488,7 @@ category_value <- function(x, blank) { x <- as.character(x); x[is.na(x) | !nzcha
 # report, species and label: the mean of the report's served points (as the table's
 # within-report rule); n is the sum of the printed n, else the number of points.
 ROUTE_REGION_DATASETS <- c(GLI = "Grey-level index", weights = "Brain-part weights",
+                           volumes = "Brain-structure volumes", cellcounts = "Cell counts",  # data repo step 29
                            cortical_layers = "Cortical layer thickness",
                            cell_morphology = "Cell type, size & morphology",
                            cerebral_metabolic_rate = "Cerebral metabolic rate",
@@ -517,6 +518,14 @@ route_region_tables <- function(force = FALSE) {
                           stratum = st, GLI_pct = d$value, source = d$source, n_specimens = d$n,
                           stringsAsFactors = FALSE)[!is.na(st), ]
   }
+  # Brain-structure volumes and Cell counts (data repo step 29): one row per report, species and label, under the
+  # label as mapped (the merge tables' Variable); Sources / Source = the report, n_sources = n
+  d <- a[a$dataset == ROUTE_REGION_DATASETS[["volumes"]], ]
+  if (nrow(d)) out$volumes <- data.frame(Species = d$Species, Variable = d$trait, Value = d$value, Sources = d$source,
+                                         n_sources = d$n, stringsAsFactors = FALSE)
+  d <- a[a$dataset == ROUTE_REGION_DATASETS[["cellcounts"]], ]
+  if (nrow(d)) out$cellcounts <- data.frame(Species = d$Species, Variable = d$trait, Value = d$value, Source = d$source,
+                                            stringsAsFactors = FALSE)
   d <- a[a$dataset == ROUTE_REGION_DATASETS[["weights"]], ]
   if (nrow(d)) out$weights <- data.frame(Species = d$Species, canonical_structure = sub("_Mass \\(g\\)$", "", d$trait),
                                          mass_g = d$value, source = d$source, n = d$n, stringsAsFactors = FALSE)
