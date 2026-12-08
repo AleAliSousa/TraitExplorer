@@ -746,6 +746,7 @@ server <- function(input, output, session) {
     specimen_data = initial_data$specimen_data,
     trait_data = initial_data$trait_data,
     harmonized = initial_data$harmonized,
+    label_register = initial_data$label_register,
     loaded_at = initial_data$loaded_at
   )
 
@@ -1248,6 +1249,7 @@ server <- function(input, output, session) {
       rv$specimen_data <- fresh$specimen_data
       rv$trait_data <- fresh$trait_data
       rv$harmonized <- fresh$harmonized
+      rv$label_register <- fresh$label_register
       rv$loaded_at <- fresh$loaded_at
     })
     sync_choices()
@@ -1766,6 +1768,7 @@ server <- function(input, output, session) {
     }
 
     query <- str_squish(input$trait_search %||% "")
+    query <- sr_rewrite_label_query(query, rv$label_register, label_served())$query   # an old label is searched as the label that serves the trait now
     if (!nzchar(query)) {
       out <- head(dat, input$trait_limit)
       attr(out, "match_count") <- nrow(dat)
@@ -2448,13 +2451,34 @@ server <- function(input, output, session) {
     contentType = "text/csv"
   )
 
+  # ---- Renamed and retired labels (data repository step 34) ----
+  # An old label typed in a search box is searched as the label that serves the trait now, and a note says so.
+  # An address ?label=OLD (several: OLD|OLD2) opens Trait Search at that label.
+  label_served <- reactive(unique(rv$harmonized$values$Variable))   # a label the table still serves is never rewritten
+  note_old_label <- function(id, text) {
+    n <- sr_rewrite_label_query(text %||% "", rv$label_register, label_served())$notes
+    if (length(n)) showNotification(paste(n, collapse = " "), id = id, type = "message", duration = 15) else removeNotification(id)
+  }
+  observeEvent(input$trait_search, note_old_label("note_trait_search_label", input$trait_search), ignoreInit = TRUE)
+  observeEvent(input$tr_search, note_old_label("note_tr_search_label", input$tr_search), ignoreInit = TRUE)
+  open_old_label_url <- function(search) {
+    labs <- sr_labels_from_url(search); if (!length(labs)) return(invisible(NULL))
+    r <- sr_resolve_labels(labs, rv$label_register, isolate(label_served()))
+    for (n in r$note[nzchar(r$note)]) showNotification(n, type = "message", duration = NULL)
+    pick <- r$label[1]; if (is.na(pick)) pick <- r$input[1]
+    updateTabsetPanel(session, "main_tabs", selected = "Trait Search")
+    updateTextInput(session, "trait_search", value = pick)
+    invisible(pick)
+  }
+  observeEvent(session$clientData$url_search, open_old_label_url(session$clientData$url_search), once = TRUE)
+
   # ---- Trait Reconciliation tab ----
   tr_filtered <- reactive({
     d <- harm()$candidates
     if (!nrow(d)) return(d)
     d <- d[as.character(d$Verdict) %in% input$tr_verdict, , drop = FALSE]
     if (!identical(input$tr_kind, "all")) d <- d[startsWith(d$Group, paste0(input$tr_kind, "|")), , drop = FALSE]
-    q <- tolower(trimws(input$tr_search %||% ""))
+    q <- tolower(trimws(sr_rewrite_label_query(input$tr_search %||% "", rv$label_register, label_served())$query))
     if (nzchar(q)) d <- d[grepl(q, tolower(d$Series_A), fixed = TRUE) | grepl(q, tolower(d$Series_B), fixed = TRUE), , drop = FALSE]
     d
   })

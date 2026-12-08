@@ -1058,6 +1058,10 @@ build_region_table <- function(domain_tables, anatomy_keys, species_keys) {
 # small requests, fast enough to run on every refresh. It does NOT bulk
 # re-fetch the Repository Explorer's file contents; those are pulled lazily,
 # one at a time, only when a user clicks Download.
+# __compiled/label_renames.csv: old labels and the labels that serve their traits now (data repository step 34).
+# An absent file gives NULL, and the apps then change nothing.
+load_label_register <- function(force = FALSE) sr_label_register(read_gh_csv("__compiled/label_renames.csv", force = force))
+
 load_all_data <- function(force_tree = FALSE, force_content = FALSE) {
   tree <- gh_list_tree(force = force_tree)
   compiled <- load_compiled_feed(force = force_content)
@@ -1067,6 +1071,7 @@ load_all_data <- function(force_tree = FALSE, force_content = FALSE) {
     specimen_data = load_specimen_system(tree, force = force_content),
     trait_data = load_trait_data(tree, compiled, force = force_content),
     harmonized = load_harmonized_values(compiled, force = force_content),
+    label_register = load_label_register(force = force_content),
     loaded_at = Sys.time()
   )
 }
