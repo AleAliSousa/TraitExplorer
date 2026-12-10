@@ -436,8 +436,13 @@ COMPILED_COLS <- c(Species = "character", Dataset = "character", Variable = "cha
 # Columns kept when the table has them and filled with "" when it does not, so
 # an older table still loads (they are not in colClasses, which would warn
 # about an absent column). Hemispheres (added 2026-11-23) says that a value
-# is 2 x one hemisphere (doubled), or one hemisphere as measured.
-COMPILED_OPTIONAL <- c(Hemispheres = "character")
+# is 2 x one hemisphere (doubled), or one hemisphere as measured. region,
+# layer, cell_type, measure and n_printed (data repository step 39) are filled
+# for the cells of the eight Region Comparison datasets (REGION_DATASETS) and
+# blank elsewhere; n_printed is the sum, over the reports that enter the cell,
+# of the sample sizes those reports print (blank where none prints one).
+COMPILED_OPTIONAL <- c(Hemispheres = "character", region = "character", layer = "character",
+                       cell_type = "character", measure = "character", n_printed = "character")
 
 load_compiled_feed <- function(force = FALSE) {
   from <- if (USING_LOCAL_REPO) LOCAL_REPO_DIR else paste0(GITHUB_OWNER, "/", GITHUB_REPO, "@", GITHUB_BRANCH)
@@ -445,7 +450,10 @@ load_compiled_feed <- function(force = FALSE) {
   if (is.null(p))
     stop("Could not fetch ", COMPILED_FEED, " from ", from, ". TraitExplorer takes every trait value ",
          "from that one file; it is built in the data repo by __compiled/build_compiled.R.", call. = FALSE)
-  d <- tryCatch(read.csv(p, colClasses = COMPILED_COLS, check.names = FALSE, stringsAsFactors = FALSE),
+  # the optional columns present in the file are read as text too (n_printed "100000" must not become 1e+05)
+  in_file <- tryCatch(names(read.csv(p, nrows = 1, check.names = FALSE)), error = function(e) character())
+  d <- tryCatch(read.csv(p, colClasses = c(COMPILED_COLS, COMPILED_OPTIONAL[names(COMPILED_OPTIONAL) %in% in_file]),
+                         check.names = FALSE, stringsAsFactors = FALSE),
                 error = function(e) conditionMessage(e))
   if (!is.data.frame(d) || !nrow(d) || !all(names(COMPILED_COLS) %in% names(d)))
     stop(COMPILED_FEED, " from ", from, " is not the compiled table (", if (is.data.frame(d))
@@ -458,12 +466,6 @@ load_compiled_feed <- function(force = FALSE) {
   }
   d[c(names(COMPILED_COLS), names(COMPILED_OPTIONAL))]
 }
-
-# Merge folders the Region Comparison table is still built from (see
-# build_region_table() for why it cannot come from the compiled table).
-REGION_DOMAINS <- c("cellcounts", "cell_counts_isotropic_fractionator", "volumes", "weights",
-                    "cerebral_metabolic_rate", "GLI", "cortical_areas", "cell_morphology",
-                    "cortical_layers")
 
 # Display names for source datasets: _keys/dataset_labels.csv (Dataset,
 # display_label, note) in the data repo. Where the app lists datasets, a dataset
@@ -482,100 +484,16 @@ dataset_display <- function(x, labels) {
 # A category value as shown: a blank one is named, as in the Evo-M1 app.
 category_value <- function(x, blank) { x <- as.character(x); x[is.na(x) | !nzchar(x)] <- blank; x }
 
-# Region Comparison domains served from the one route of the data repo: the data
-# points (__compiled/datapoints.csv.gz, written by __compiled/build_compiled.R from
-# __compiled/item_columns.csv) replace the merge tables of these domains. One row per
-# report, species and label: the mean of the report's served points (as the table's
-# within-report rule); n is the sum of the printed n, else the number of points.
-ROUTE_REGION_DATASETS <- c(GLI = "Grey-level index", weights = "Brain-part weights",
-                           volumes = "Brain-structure volumes", cellcounts = "Cell counts",  # data repo step 29
-                           cortical_layers = "Cortical layer thickness",
-                           cell_morphology = "Cell type, size & morphology",
-                           cerebral_metabolic_rate = "Cerebral metabolic rate",
-                           cortical_areas = "Cortical areas & surfaces")
-GLI_STRATA <- c("all_layers", "supragranular", "granular", "infragranular",
-                "layerII", "layerIII", "layerV", "layerVI")
-route_region_tables <- function(force = FALSE) {
-  p <- read_gh_csv("__compiled/datapoints.csv.gz", force)
-  need <- c("status", "dataset", "report", "species", "trait", "unit", "value", "n")
-  if (!nrow(p) || !all(need %in% names(p))) return(list())
-  p <- p[p$status %in% "served" & p$dataset %in% ROUTE_REGION_DATASETS, need]
-  if (!nrow(p)) return(list())
-  p$value <- suppressWarnings(as.numeric(p$value)); p$n <- suppressWarnings(as.numeric(p$n))
-  g <- split(p, paste(p$dataset, p$report, p$species, p$trait, sep = "\r"))
-  a <- do.call(rbind, lapply(g, function(x) data.frame(
-    dataset = x$dataset[1], Species = x$species[1], trait = x$trait[1], unit = x$unit[1],
-    source = x$report[1], value = mean(x$value, na.rm = TRUE),
-    n = if (all(is.na(x$n))) nrow(x) else sum(x$n, na.rm = TRUE), stringsAsFactors = FALSE)))
-  rownames(a) <- NULL
-  out <- list()
-  d <- a[a$dataset == ROUTE_REGION_DATASETS[["GLI"]], ]
-  if (nrow(d)) {
-    core <- sub(" \\([^)]*\\)$", "", sub("^GLI_", "", d$trait))
-    st <- vapply(core, function(k) { hit <- GLI_STRATA[endsWith(k, paste0("_", GLI_STRATA))]
-                                     if (length(hit)) hit[which.max(nchar(hit))] else NA_character_ }, character(1))
-    out$GLI <- data.frame(Species = d$Species, area_as_published = substr(core, 1, nchar(core) - nchar(st) - 1L),
-                          stratum = st, GLI_pct = d$value, source = d$source, n_specimens = d$n,
-                          stringsAsFactors = FALSE)[!is.na(st), ]
-  }
-  # Brain-structure volumes and Cell counts (data repo step 29): one row per report, species and label, under the
-  # label as mapped (the merge tables' Variable); Sources / Source = the report, n_sources = n
-  d <- a[a$dataset == ROUTE_REGION_DATASETS[["volumes"]], ]
-  if (nrow(d)) out$volumes <- data.frame(Species = d$Species, Variable = d$trait, Value = d$value, Sources = d$source,
-                                         n_sources = d$n, stringsAsFactors = FALSE)
-  d <- a[a$dataset == ROUTE_REGION_DATASETS[["cellcounts"]], ]
-  if (nrow(d)) out$cellcounts <- data.frame(Species = d$Species, Variable = d$trait, Value = d$value, Source = d$source,
-                                            stringsAsFactors = FALSE)
-  d <- a[a$dataset == ROUTE_REGION_DATASETS[["weights"]], ]
-  if (nrow(d)) out$weights <- data.frame(Species = d$Species, canonical_structure = sub("_Mass \\(g\\)$", "", d$trait),
-                                         mass_g = d$value, source = d$source, n = d$n, stringsAsFactors = FALSE)
-  d <- a[a$dataset == ROUTE_REGION_DATASETS[["cortical_layers"]], ]
-  if (nrow(d)) {
-    newborn <- grepl("_newborn", d$trait, fixed = TRUE)
-    region_of <- c(M1 = "primary motor cortex", V1 = "primary visual cortex", PFC = "prefrontal cortex",
-                   FrontalCortex = "frontal cortex", OccipitalCortex = "occipital cortex")
-    out$cortical_layers <- data.frame(Species = d$Species,
-      region = unname(region_of[sub("_Layer.*$", "", d$trait)]),
-      layer = sub("^[A-Za-z0-9]+_Layer(.+)_Thickness_.*$", "\\1", d$trait),
-      measure = paste0(ifelse(grepl("_Thickness_prop", d$trait), "proportional thickness", "absolute thickness"),
-                       ifelse(newborn, " (newborn)", "")),
-      value = d$value, unit = d$unit, source = d$source, n_specimens = d$n, stringsAsFactors = FALSE)
-  }
-  # Cell type, size & morphology (data repo step 23): the served numeric reports; region, layer, cell
-  # type and measure of each label from the dataset's vocabulary (_keys/vocabulary/cell_morphology/).
-  # Only central values are served, so dispersion rows (SD, SEM, min, max, CV) are no longer listed.
-  d <- a[a$dataset == ROUTE_REGION_DATASETS[["cell_morphology"]] & !is.na(a$value), ]
-  if (nrow(d)) {
-    v <- read_gh_csv("_keys/vocabulary/cell_morphology/cell_morphology_labels.csv", force)
-    if (nrow(v) && all(c("label", "region", "layer", "cell_type", "measure") %in% names(v))) {
-      k <- match(d$trait, v$label); d <- d[!is.na(k), ]; k <- k[!is.na(k)]
-      blank <- function(x) { x <- as.character(x); x[is.na(x)] <- ""; x }
-      out$cell_morphology <- data.frame(Species = d$Species, region = blank(v$region[k]), layer = blank(v$layer[k]),
-        cell_type = blank(v$cell_type[k]), measure = blank(v$measure[k]), unit = d$unit, value = d$value,
-        source = d$source, n = d$n, stringsAsFactors = FALSE)
-    }
-  }
-  # Cerebral metabolic rate (data repo step 25): one row per species, region and measure, as the merge table was:
-  # the mean of the reports (the served value), n_studies the number of reports, the reports as its sources.
-  # Region and measure are the parts of the label "<Region>_<Measure> (<Units>)".
-  d <- a[a$dataset == ROUTE_REGION_DATASETS[["cerebral_metabolic_rate"]] & !is.na(a$value) &
-         grepl("^.+_(CMRgl|CMRO2|CBF) \\([^)]*\\)$", a$trait), ]
-  if (nrow(d)) {
-    g <- split(d, paste(d$Species, d$trait, sep = "\r"))
-    out$cerebral_metabolic_rate <- do.call(rbind, lapply(g, function(x) data.frame(
-      Species = x$Species[1], Region = sub("_(CMRgl|CMRO2|CBF) \\(.*$", "", x$trait[1]),
-      Measure = sub("^.*_(CMRgl|CMRO2|CBF) \\(.*$", "\\1", x$trait[1]), Units = x$unit[1], Value = mean(x$value),
-      Primary_references = paste(sort(unique(x$source)), collapse = "; "), n_studies = nrow(x), stringsAsFactors = FALSE)))
-    rownames(out$cerebral_metabolic_rate) <- NULL
-  }
-  # Cortical areas & surfaces (data repo step 25): the served reports; the label is the standardized term.
-  d <- a[a$dataset == ROUTE_REGION_DATASETS[["cortical_areas"]] & !is.na(a$value), ]
-  if (nrow(d)) out$cortical_areas <- data.frame(Species = d$Species, Standardized_Term = d$trait, value = d$value,
-                                                source = d$source, n = d$n, stringsAsFactors = FALSE)
-  out
-}
+# The eight datasets of the compiled table that Region Comparison lists, under the domain tag the tab and
+# _keys/anatomy_crosswalk.csv use (data repository step 39: the tab reads the compiled table alone).
+REGION_DATASETS <- c(GLI = "Grey-level index", weights = "Brain-part weights",
+                     volumes = "Brain-structure volumes", cellcounts = "Cell counts",
+                     cortical_layers = "Cortical layer thickness",
+                     cell_morphology = "Cell type, size & morphology",
+                     CMR = "Cerebral metabolic rate",
+                     cortical_areas = "Cortical areas & surfaces")
 
-load_trait_data <- function(tree, compiled, force = FALSE) {
+load_trait_data <- function(compiled, force = FALSE) {
   # Trait Search and Species Coverage: the compiled table. Variables are found
   # and grouped by its two category columns, shown as "Domain" and
   # "Measure_class" (domain and measure_class of _keys/variable_definitions.csv).
@@ -598,43 +516,10 @@ load_trait_data <- function(tree, compiled, force = FALSE) {
   species_keys <- load_species_keys(force)
   combined_search_blob <- make_fast_search_blob(combined_df)
 
-  # Region Comparison: unchanged route. The per-domain merge tables it needs
-  # are found in the repository listing by folder name, as before.
-  blob_paths <- gh_blob_paths(tree)
-  top_level <- vapply(strsplit(blob_paths, "/", fixed = TRUE), `[`, character(1), 1)
-  merge_dirs <- sort(unique(top_level[!is.na(top_level) & startsWith(top_level, "__merging")]))
-  region_tables <- list()
-  for (dir in merge_dirs) {
-    domain <- sub("^__merging_", "", dir)
-    if (!domain %in% REGION_DOMAINS) next
-    dir_files <- blob_paths[startsWith(blob_paths, paste0(dir, "/"))]
-
-    preferred <- file.path(dir, paste0(domain, "_long.csv"))
-    long_candidates <- dir_files[grepl("_long[.]csv$", basename(dir_files))]
-    long_candidates <- long_candidates[!grepl("qa|comparison|dedupe|observations", basename(long_candidates))]
-
-    long_file <- if (preferred %in% dir_files) {
-      preferred
-    } else if (length(long_candidates)) {
-      long_candidates[[1]]
-    } else {
-      NA_character_
-    }
-    if (is.na(long_file)) next
-
-    d <- read_gh_csv(long_file, force)
-    if (nrow(d) == 0) next
-    region_tables[[domain]] <- d
-  }
-
-  # Domains whose merge folder was retired in favour of the one route (data repo
-  # steps 16-18 and 23) are rebuilt from the data points in the shape of the old merge table.
-  route_tables <- route_region_tables(force)
-  for (dm in names(route_tables)) if (is.null(region_tables[[dm]])) region_tables[[dm]] <- route_tables[[dm]]
-
+  # Region Comparison: the served cells of the eight REGION_DATASETS, from the compiled table alone.
   anatomy_keys <- load_anatomy_keys(force)
   region_tbl <- tryCatch(
-    build_region_table(region_tables, anatomy_keys, species_keys),
+    build_region_table(compiled, anatomy_keys),
     error = function(e) {
       message("Region table could not be built: ", conditionMessage(e))
       # keep the reason so the Region Comparison tab can show it
@@ -829,16 +714,6 @@ load_species_keys <- function(force = FALSE) {
   list(alias_map = alias_map, common_names = common)
 }
 
-harmonize_species <- function(x, species_keys) {
-  x <- as.character(x)
-  out <- x
-  if (length(species_keys$alias_map)) {
-    hit <- match(x, names(species_keys$alias_map))
-    out[!is.na(hit)] <- unname(species_keys$alias_map[hit[!is.na(hit)]])
-  }
-  out
-}
-
 # "Mus musculus (House mouse)" when a common name is known, else the binomial.
 species_display_label <- function(x, species_keys) {
   cn <- species_keys$common_names[x]
@@ -849,160 +724,61 @@ species_display_label <- function(x, species_keys) {
 # REGION-LEVEL TABLE (cross-domain, within-species comparisons)
 # --------------------------------------------------
 
-# One long table with one row per (species, domain, brain structure, measure)
-# so that two different kinds of measurement of the SAME structures in the
-# SAME species can be paired -- e.g. mouse regional glucose metabolism (CMR)
-# against mouse regional neuron numbers (cell counts). Structure names are
-# harmonised through two upstream keys:
-#   _keys/variable_domain.csv   label -> canonical_structure / Measure / Unit
+# One long table with one row per served cell (species, subspecies, label) of the
+# eight REGION_DATASETS, so that two different kinds of measurement of the SAME
+# structures in the SAME species can be paired -- e.g. mouse regional glucose
+# metabolism (CMR) against mouse regional neuron numbers (cell counts). It is read
+# from the compiled table alone (data repository step 39): Value is the table's value,
+# the one Trait Search shows, Structure the table's region, Term the label, Measure,
+# Unit and n the table's measure, Unit and n_printed. Structure names are harmonised
+# through one upstream key:
 #   _keys/anatomy_crosswalk.csv (domain, term) -> concept, link_class
 # A structure with no crosswalk row keeps its own name as the concept, so
 # domains that already spell a structure identically still pair up; the
 # `link_class` column tells the user whether a pairing is 'direct',
 # 'proxy' (overlapping / containing definitions) or 'own name' (unreviewed).
 load_anatomy_keys <- function(force = FALSE) {
-  list(
-    variable_domain   = read_gh_csv("_keys/variable_domain.csv", force),
-    anatomy_crosswalk = read_gh_csv("_keys/anatomy_crosswalk.csv", force),
-    variable_defs     = read_gh_csv("_keys/variable_definitions.csv", force)
-  )
+  list(anatomy_crosswalk = read_gh_csv("_keys/anatomy_crosswalk.csv", force))
 }
 
-# This table is NOT built from the compiled table (__compiled/compiled_long.csv.gz),
-# because it cannot be with the same result: it uses every row of the per-domain
-# merge tables and columns the compiled table does not carry (region, layer,
-# cell_type, stratum and canonical_structure as separate fields; the per-row n).
-# The compiled table keeps only each merge's default rows under composed labels.
-build_region_table <- function(domain_tables, anatomy_keys, species_keys) {
-  vd <- anatomy_keys$variable_domain
+# The picker's measure text of one cell: the table's measure, with the cell type and
+# the layer where the domain names them in the picker (cell morphology: "soma_volume
+# fusiform_L6 LVI"; cortical layers: "absolute thickness LII"; grey-level index:
+# "GLI_granular").
+region_measure_text <- function(domain, measure, layer, cell_type) {
+  out <- measure
+  cm <- domain == "cell_morphology"
+  out[cm] <- trimws(gsub("[[:space:]]+", " ", paste(measure, cell_type, ifelse(nzchar(layer), paste0("L", layer), ""))[cm]))
+  cl <- domain == "cortical_layers"; out[cl] <- paste0(measure[cl], " L", layer[cl])
+  gl <- domain == "GLI"; out[gl] <- paste0(measure[gl], "_", layer[gl])
+  out
+}
+
+# Cells without a numeric value (text and interval values, 180 cell-morphology cells) are not listed;
+# neither are cells of these datasets whose label has no region (attribute cells_without_region).
+build_region_table <- function(compiled, anatomy_keys) {
   ax <- anatomy_keys$anatomy_crosswalk
-  num <- function(v) suppressWarnings(as.numeric(as.character(v)))
-
-  # label -> (canonical_structure, Measure, Unit) within one variable_domain dataset
-  vd_lookup <- function(dataset_name, labels) {
-    if (!nrow(vd)) return(data.frame(structure = NA_character_, measure = NA_character_, unit = NA_character_)[rep(1, length(labels)), ])
-    sub <- vd[vd$dataset %in% dataset_name, ]
-    sub <- sub[!duplicated(sub$label), ]
-    i <- match(labels, sub$label)
-    data.frame(structure = sub$canonical_structure[i], measure = sub$Measure[i], unit = sub$Unit[i], stringsAsFactors = FALSE)
-  }
-
-  # Species name: the merge's own accepted_name column where it exists (the
-  # upstream resolver has already applied the species key), else Species.
-  sp <- function(d) {
-    s <- as.character(d$Species)
-    if ("accepted_name" %in% names(d)) {
-      a <- as.character(d$accepted_name)
-      s <- ifelse(!is.na(a) & nzchar(a), a, s)
-    }
-    s
-  }
-
-  pieces <- list()
-  region_notes <- character(0)
-  add_piece <- function(domain, species, structure, term, measure, unit, value, source, n = NA) {
-    if (!length(value)) return(invisible(NULL))
-    # A column absent from this copy of a merge file (an older cached file,
-    # or a schema change upstream) arrives as NULL; data.frame() would then
-    # fail with "differing number of rows" and lose the WHOLE region table.
-    # Fill it with NA instead and say which column was missing.
-    args <- list(species = species, structure = structure, term = term, measure = measure,
-                 unit = unit, source = source, n = n)
-    empty <- names(args)[vapply(args, function(v) is.null(v) || !length(v), logical(1))]
-    if (length(empty)) {
-      message("Region table: ", domain, " has no ", paste(empty, collapse = ", "),
-              " column in the loaded file; filled with NA.")
-      region_notes <<- c(region_notes, paste0(domain, ": no ", paste(empty, collapse = ", ")))
-      for (nm in empty) args[[nm]] <- NA
-    }
-    species <- args$species; structure <- args$structure; term <- args$term
-    measure <- args$measure; unit <- args$unit; source <- args$source; n <- args$n
-    pieces[[length(pieces) + 1L]] <<- data.frame(
-      Domain = domain,
-      Species_printed = as.character(species),
-      Structure = as.character(structure),
-      Term = as.character(term),
-      Measure = as.character(measure),
-      Unit = as.character(unit),
-      Value = num(value),
-      Source = as.character(source),
-      n = as.character(n),
-      stringsAsFactors = FALSE
-    )
-  }
-
-  d <- domain_tables[["cellcounts"]]
-  # load_trait_data() names a domain after its merge folder, and the folder was
-  # renamed in 2026-11; the region-table tag and the anatomy keys stay "cellcounts".
-  if (is.null(d)) d <- domain_tables[["cell_counts_isotropic_fractionator"]]
-  if (!is.null(d) && nrow(d)) {
-    lk <- vd_lookup("Cell counts", d$Variable)
-    # A variable added upstream before variable_domain.csv catches up is not
-    # dropped: cellcounts labels are "<Structure>_<Measure>" with a CamelCase
-    # structure (no underscore), so the label itself yields both parts; the
-    # unit is taken from any existing key row with the same Measure code.
-    miss <- is.na(lk$structure) & grepl("_", d$Variable)
-    if (any(miss)) {
-      lk$structure[miss] <- sub("_.*$", "", d$Variable[miss])
-      lk$measure[miss] <- sub("^[^_]*_", "", d$Variable[miss])
-      unit_by_measure <- if (nrow(vd)) {
-        u <- vd[vd$dataset %in% "Cell counts" & !is.na(vd$Measure) & !is.na(vd$Unit), c("Measure", "Unit")]
-        u <- u[!duplicated(u$Measure), ]
-        stats::setNames(u$Unit, u$Measure)
-      } else character()
-      lk$unit[miss] <- unname(unit_by_measure[lk$measure[miss]])
-    }
-    add_piece("cellcounts", sp(d), lk$structure, d$Variable, lk$measure, lk$unit, d$Value, d$Source)
-  }
-  d <- domain_tables[["volumes"]]
-  if (!is.null(d) && nrow(d)) {
-    lk <- vd_lookup("Brain-structure volumes", d$Variable)
-    # Structure comes from the label itself (everything before "_Vol.mm3" /
-    # "_Mass.mg"), not from variable_domain's canonical_structure: the key
-    # folds Cerebellum_grey_matter and Cerebellum_white_matter into
-    # "Cerebellum", which would put three different volumes under one
-    # (structure, measure) cell. The label keeps them apart.
-    structure <- sub("_(Vol|Mass)[.][A-Za-z0-9]+$", "", d$Variable)
-    measure <- ifelse(is.na(lk$measure), sub("^.*_((Vol|Mass)[.][A-Za-z0-9]+)$", "\\1", d$Variable), lk$measure)
-    unit <- ifelse(is.na(lk$unit), sub("^.*[.]", "", d$Variable), lk$unit)
-    add_piece("volumes", sp(d), structure, d$Variable, measure, unit, d$Value, d$Sources, d$n_sources)
-  }
-  d <- domain_tables[["cerebral_metabolic_rate"]]
-  if (!is.null(d) && nrow(d)) {
-    src <- if ("Primary_references" %in% names(d)) d$Primary_references else d$Compilations
-    add_piece("CMR", sp(d), d$Region, d$Region, d$Measure, d$Units, d$Value, src, d$n_studies)
-  }
-  d <- domain_tables[["weights"]]
-  if (!is.null(d) && nrow(d) && "canonical_structure" %in% names(d)) {
-    add_piece("weights", sp(d), d$canonical_structure, d$canonical_structure, "Mass.g", "g", d$mass_g, d$source, d$n)
-  }
-  d <- domain_tables[["GLI"]]
-  if (!is.null(d) && nrow(d) && all(c("area_as_published", "stratum", "GLI_pct") %in% names(d))) {
-    add_piece("GLI", sp(d), d$area_as_published, d$area_as_published, paste0("GLI_", d$stratum), "%", d$GLI_pct, d$source, d$n_specimens)
-  }
-  d <- domain_tables[["cortical_areas"]]
-  if (!is.null(d) && nrow(d)) {
-    term <- d$Standardized_Term
-    structure <- sub("_(Surface_Area|Area|Thickness).*$", "", term)
-    measure <- ifelse(grepl("_", term), sub("^[^_]+_", "", term), term)
-    unit <- ifelse(grepl("[.]mm2$", term), "mm2", ifelse(grepl("[.]mm$", term), "mm", ifelse(grepl("pct", term), "%", "count")))
-    add_piece("cortical_areas", sp(d), structure, term, measure, unit, d$value, d$source, d$n)
-  }
-  d <- domain_tables[["cell_morphology"]]
-  if (!is.null(d) && nrow(d) && all(c("region", "measure", "value") %in% names(d))) {
-    meas <- paste(d$measure, ifelse(is.na(d$cell_type), "", d$cell_type), ifelse(is.na(d$layer), "", paste0("L", d$layer)))
-    meas <- trimws(gsub("[[:space:]]+", " ", meas))
-    add_piece("cell_morphology", sp(d), d$region, d$region, meas, d$unit, d$value, d$source, d$n)
-  }
-  d <- domain_tables[["cortical_layers"]]
-  if (!is.null(d) && nrow(d) && all(c("region", "layer", "measure", "value") %in% names(d))) {
-    add_piece("cortical_layers", sp(d), d$region, d$region, paste0(d$measure, " L", d$layer), d$unit, d$value, d$source, d$n_specimens)
-  }
-
-  if (!length(pieces)) return(data.frame())
-  out <- do.call(rbind, pieces)
-  out <- out[!is.na(out$Value) & !is.na(out$Structure) & nzchar(out$Structure), ]
-  out$Species <- harmonize_species(out$Species_printed, species_keys)
+  tag <- names(REGION_DATASETS)[match(compiled$Dataset, REGION_DATASETS)]
+  numeric_cell <- !is.na(tag) & is.finite(compiled$Value_num)
+  has_region <- numeric_cell & !is.na(compiled$region) & nzchar(compiled$region)
+  if (!any(has_region))
+    stop("the compiled table has no region columns (region, layer, cell_type, measure, n_printed; data repository step 39) ",
+         "for the datasets of Region Comparison. If the data repository has them, use 'Refresh data from GitHub'.", call. = FALSE)
+  d <- compiled[has_region, , drop = FALSE]; tag <- tag[has_region]
+  out <- data.frame(
+    Domain = tag,
+    Subspecies = d$Subspecies,
+    Structure = d$region,
+    Term = d$Variable,
+    Measure = region_measure_text(tag, d$measure, d$layer, d$cell_type),
+    Unit = ifelse(is.na(d$Unit), "", d$Unit),
+    Value = d$Value_num,
+    Source = d$Source,
+    n = d$n_printed,
+    Hemispheres = d$Hemispheres,
+    Species = d$Species,
+    stringsAsFactors = FALSE
+  )
 
   # Concept + link class from the anatomy crosswalk. Domain names in the
   # crosswalk: volumes, cellcounts, CMR, weights, cortical_areas, GLI,
@@ -1043,7 +819,7 @@ build_region_table <- function(domain_tables, anatomy_keys, species_keys) {
   rownames(out) <- NULL
   # A readable variable label used in the pickers: "CMR: CMRgl (umol/100g/min)"
   out$VariableKey <- paste0(out$Domain, ": ", out$Measure, ifelse(is.na(out$Unit) | !nzchar(out$Unit), "", paste0(" (", out$Unit, ")")))
-  if (length(region_notes)) attr(out, "missing_columns") <- region_notes
+  attr(out, "cells_without_region") <- sum(numeric_cell & !has_region)
   out
 }
 
@@ -1054,7 +830,7 @@ build_region_table <- function(domain_tables, anatomy_keys, species_keys) {
 # Runs the whole GitHub-only pipeline. force_tree re-lists the repo (picks up
 # added/removed/renamed files); force_content also re-downloads every fixed
 # file load_specimen_system()/load_trait_data() read (crosswalks, paper
-# tables, the compiled table, the merges behind the region table, markdown notes) -- a few dozen
+# tables, the compiled table, which also feeds the region table, markdown notes) -- a few dozen
 # small requests, fast enough to run on every refresh. It does NOT bulk
 # re-fetch the Repository Explorer's file contents; those are pulled lazily,
 # one at a time, only when a user clicks Download.
@@ -1069,7 +845,7 @@ load_all_data <- function(force_tree = FALSE, force_content = FALSE) {
     tree = tree,
     index_tbl = build_index(tree),
     specimen_data = load_specimen_system(tree, force = force_content),
-    trait_data = load_trait_data(tree, compiled, force = force_content),
+    trait_data = load_trait_data(compiled, force = force_content),
     harmonized = load_harmonized_values(compiled, force = force_content),
     label_register = load_label_register(force = force_content),
     loaded_at = Sys.time()

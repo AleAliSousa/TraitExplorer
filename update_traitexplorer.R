@@ -183,9 +183,6 @@ if (DO_TEST) {
          ". Nothing was committed, pushed or deployed.\n",
          "    Fix the problem (paste the output above to Copilot if useful) and re-run.")
   }
-  if (any(grepl("missing columns", test_lines)))
-    .warn("A merge file is missing a column (see above). Not blocking; run ",
-          "`Rscript refresh_cache.R`, and if it persists push the data repo.")
   .ok("All checks passed.")
 } else .step("1/3  Skipping the test (--no-test).")
 

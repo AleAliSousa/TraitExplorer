@@ -329,11 +329,12 @@ ts <- env$initial_data$trait_data$combined
 cat(sprintf("[%s] trait search rows=%d Hemispheres column=%s doubled=%d one hemisphere=%d\n", label, nrow(ts), "Hemispheres" %in% names(ts), sum(grepl("2 x one hemisphere", ts$Hemispheres)), sum(grepl("^one hemisphere", ts$Hemispheres))))
 rb_err <- attr(env$initial_data$trait_data$region, "build_error")
 if (!is.null(rb_err)) cat(sprintf("[%s] REGION TABLE BUILD ERROR: %s\n", label, rb_err))
-rb_miss <- attr(env$initial_data$trait_data$region, "missing_columns")
-if (!is.null(rb_miss)) cat(sprintf("[%s] region table missing columns (filled NA): %s\n", label, paste(rb_miss, collapse = "; ")))
+rb_nr <- attr(env$initial_data$trait_data$region, "cells_without_region")
+cat(sprintf("[%s] region table from the compiled table: rows=%d domains=%d numeric cells of these datasets without a region=%s\n", label,
+            nrow(env$initial_data$trait_data$region), length(unique(env$initial_data$trait_data$region$Domain)), rb_nr))
 testServer(env$server, {
   # Region comparison: proxy off, species mode, label toggles, fewer than 3 points
-  session$setInputs(rc_mode="regions", rc_proxy=FALSE, rc_log=TRUE, rc_labels=FALSE, rc_species="Mus musculus", rc_x="CMR: CMRgl (umol/100g/min)", rc_y="cellcounts: N.n (count)")
+  session$setInputs(rc_mode="regions", rc_proxy=FALSE, rc_log=TRUE, rc_labels=FALSE, rc_species="Mus musculus", rc_x="CMR: CMRgl (umol/100g/min)", rc_y="cellcounts: N.n (neurons)")
   d <- rc_pairs(); cat(sprintf("[%s] mouse proxy-off pairs=%d fit_is_null=%s\n", label, nrow(d), is.null(rc_fit())))
   st <- output$rc_status; pl <- output$rc_plot; tb <- output$rc_table; un <- output$rc_unpaired
   cat(sprintf("[%s] outputs render (status/plot/table/unpaired): %s\n", label, paste(!is.null(st), !is.null(pl), !is.null(tb), TRUE)))

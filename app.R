@@ -1971,7 +1971,7 @@ server <- function(input, output, session) {
     updateRadioButtons(session, "rc_mode", selected = "regions")
     rc_pending$species <- "Mus musculus"
     rc_pending$x <- "CMR: CMRgl (umol/100g/min)"
-    rc_pending$y <- "cellcounts: N.n (count)"
+    rc_pending$y <- "cellcounts: N.n (neurons)"
     updateSelectizeInput(session, "rc_species", selected = "Mus musculus")
   })
 
@@ -1988,9 +1988,13 @@ server <- function(input, output, session) {
   })
 
   # Collapse to one value per (Species, Concept, VariableKey): prefer direct
-  # links over proxy over own-name; within the preferred class take the
-  # median of what remains (several sources, or several terms that map to
-  # the same concept) and carry the count.
+  # links over proxy over own-name. The rows are served cells of the compiled
+  # table (one per species, subspecies and label), so a value is the table's
+  # value, the one Trait Search shows; there is no median over reports. Only
+  # where several cells map to one concept (several labels, or a subspecies
+  # filed under its species) is the median of those cells plotted; n_values
+  # counts them. Hemispheres says whether a plotted value is doubled or one
+  # hemisphere (sr_hemi_join: it names how many of the cells carry the note).
   rc_collapsed <- reactive({
     rg <- rc_base()
     if (!nrow(rg)) return(rg)
@@ -2008,6 +2012,7 @@ server <- function(input, output, session) {
         link_class = dplyr::first(link_class),
         link_relation = paste(sort(unique(link_relation)), collapse = "; "),
         Sources = paste(sort(unique(na.omit(Source))), collapse = " | "),
+        Hemispheres = sr_hemi_join(Hemispheres),
         Domain = dplyr::first(Domain),
         .groups = "drop"
       )
@@ -2095,8 +2100,8 @@ server <- function(input, output, session) {
     y <- sc[sc$VariableKey %in% input$rc_y, , drop = FALSE]
     if (!nrow(x) || !nrow(y)) return(data.frame())
     out <- dplyr::inner_join(
-      x %>% transmute(Point, Species, Concept, X = Value, X_structure = Structures, X_terms = Terms, X_link = link_class, X_relation = link_relation, X_n = n_values, X_sources = Sources),
-      y %>% transmute(Point, Y = Value, Y_structure = Structures, Y_terms = Terms, Y_link = link_class, Y_relation = link_relation, Y_n = n_values, Y_sources = Sources),
+      x %>% transmute(Point, Species, Concept, X = Value, X_structure = Structures, X_terms = Terms, X_link = link_class, X_relation = link_relation, X_n = n_values, X_sources = Sources, X_hemispheres = Hemispheres),
+      y %>% transmute(Point, Y = Value, Y_structure = Structures, Y_terms = Terms, Y_link = link_class, Y_relation = link_relation, Y_n = n_values, Y_sources = Sources, Y_hemispheres = Hemispheres),
       by = "Point"
     )
     out <- out[is.finite(out$X) & is.finite(out$Y), , drop = FALSE]
@@ -2153,8 +2158,17 @@ server <- function(input, output, session) {
       tags$br(),
       span(class = "small-note",
         "Pairings: ", paste(names(table(paste(d$X_link, "x", d$Y_link))), table(paste(d$X_link, "x", d$Y_link)), sep = " = ", collapse = "; "),
-        ". Values are compiled species means (median where several sources/terms map to one concept); ",
-        "points are not phylogenetically independent in species mode, and regional values within a species share one animal sample -- treat the fit as descriptive.")
+        ". Values are the compiled table's species values, the numbers Trait Search shows (the mean of the reports counted for each cell; no median over reports); ",
+        "where several cells map to one concept (several labels, or a subspecies filed under its species) their median is plotted. ",
+        "Points are not phylogenetically independent in species mode, and regional values within a species share one animal sample -- treat the fit as descriptive."),
+      if (isTRUE(input$rc_proxy) && any(d$X_link == "proxy" | d$Y_link == "proxy"))
+        div(class = "small-note", style = "margin-top: 6px;",
+            strong("Proxy links: "), sum(d$X_link == "proxy" | d$Y_link == "proxy"), " of ", nrow(d),
+            " points pair structures whose definitions only overlap or contain one another (proxy); untick 'Allow proxy links' to drop them."),
+      if (any(nzchar(d$X_hemispheres) | nzchar(d$Y_hemispheres)))
+        div(class = "small-note", style = "margin-top: 6px;",
+            strong("Hemispheres: "), sum(nzchar(d$X_hemispheres) | nzchar(d$Y_hemispheres)), " of ", nrow(d),
+            " points include a value that is 2 x one hemisphere (doubled, by the source or by this project) or one hemisphere as measured; see the Hemispheres columns of the table and the hover text.")
     )
   })
 
@@ -2166,8 +2180,8 @@ server <- function(input, output, session) {
     hover <- paste0(
       "<b>", d$Point, "</b>",
       if (identical(input$rc_mode, "species")) "" else paste0("<br>Species: ", d$Species),
-      "<br>X: ", signif(d$X, 4), "  [", d$X_structure, "; ", d$X_link, "]",
-      "<br>Y: ", signif(d$Y, 4), "  [", d$Y_structure, "; ", d$Y_link, "]",
+      "<br>X: ", signif(d$X, 4), sr_hemi_suffix(d$X_hemispheres), "  [", d$X_structure, "; ", d$X_link, "]",
+      "<br>Y: ", signif(d$Y, 4), sr_hemi_suffix(d$Y_hemispheres), "  [", d$Y_structure, "; ", d$Y_link, "]",
       "<br>X source: ", substr(d$X_sources, 1, 80),
       "<br>Y source: ", substr(d$Y_sources, 1, 80)
     )
@@ -2204,8 +2218,8 @@ server <- function(input, output, session) {
     datatable(
       d %>% transmute(
         Point, Species,
-        `X value` = signif(X, 5), `X structure(s)` = X_structure, `X link` = X_link, `X n` = X_n,
-        `Y value` = signif(Y, 5), `Y structure(s)` = Y_structure, `Y link` = Y_link, `Y n` = Y_n,
+        `X value` = signif(X, 5), `X structure(s)` = X_structure, `X link` = X_link, `X cells` = X_n, `X hemispheres` = X_hemispheres,
+        `Y value` = signif(Y, 5), `Y structure(s)` = Y_structure, `Y link` = Y_link, `Y cells` = Y_n, `Y hemispheres` = Y_hemispheres,
         `X sources` = X_sources, `Y sources` = Y_sources
       ),
       rownames = FALSE, filter = "top",
