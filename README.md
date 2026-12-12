@@ -63,6 +63,7 @@ Shiny application for exploring the [Evo-M1-Trait-Data](https://github.com/AleAl
 - Browse and search repository files by study, author, file type, and year.
 - Direct links to open files on GitHub.
 - Download selected repository files.
+- PDFs and publisher supplements are not listed: since data repository step 42 they are held in a private source repository, and the register `_SOURCE_DISPOSITION/private_source_register.csv` names what moved (`build_index()` hides every registered path and every `.pdf`).
 
 ## Files
 

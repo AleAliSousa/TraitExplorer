@@ -216,7 +216,24 @@ make_fast_search_blob <- function(df) {
 # REPOSITORY INDEX
 # --------------------------------------------------
 
-build_index <- function(tree) {
+# Publisher-origin files (article and supplement PDFs, supplement downloads, saved web pages) left the public repository in data repository
+# step 42 and are held in a private source repository. The public register _SOURCE_DISPOSITION/private_source_register.csv (column path)
+# lists them. The Repository Explorer lists neither a registered path nor any PDF, so no link to a file that is not there remains, also
+# when the cached tree listing is older than the move. An absent register hides nothing but the PDFs.
+PRIVATE_SOURCE_REGISTER <- "_SOURCE_DISPOSITION/private_source_register.csv"
+
+nfc_path <- function(x) {
+  x <- as.character(x)
+  if (requireNamespace("stringi", quietly = TRUE)) stringi::stri_trans_nfc(x) else x
+}
+
+load_private_source_paths <- function(force = FALSE) {
+  reg <- read_gh_csv(PRIVATE_SOURCE_REGISTER, force)
+  if (!nrow(reg) || !("path" %in% names(reg))) return(character())
+  unique(nfc_path(reg$path))
+}
+
+build_index <- function(tree, hidden_paths = character()) {
   paths <- gh_blob_paths(tree)
   sizes <- gh_blob_sizes(tree)
 
@@ -238,7 +255,9 @@ build_index <- function(tree) {
   keep <- !grepl("(^|/)([.]git|[.]Rproj[.]user)(/|$)", paths) &
     !startsWith(basenames, ".") &
     !grepl("[.]RData$", basenames) &
-    !(paths %in% internal_docs)
+    !(paths %in% internal_docs) &
+    !grepl("[.]pdf$", basenames, ignore.case = TRUE) &
+    !(nfc_path(paths) %in% nfc_path(hidden_paths))
   paths <- paths[keep]; sizes <- sizes[keep]
 
   dplyr::tibble(
@@ -843,7 +862,7 @@ load_all_data <- function(force_tree = FALSE, force_content = FALSE) {
   compiled <- load_compiled_feed(force = force_content)
   list(
     tree = tree,
-    index_tbl = build_index(tree),
+    index_tbl = build_index(tree, hidden_paths = load_private_source_paths(force = force_content)),
     specimen_data = load_specimen_system(tree, force = force_content),
     trait_data = load_trait_data(compiled, force = force_content),
     harmonized = load_harmonized_values(compiled, force = force_content),

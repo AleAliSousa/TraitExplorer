@@ -216,7 +216,7 @@ ui <- fluidPage(
           tags$li(strong("Species Coverage"), " -- for one species, how much of each domain is filled in."),
           tags$li(strong("Region Comparison"), " -- within one species, plot one regional measurement against another across brain regions; or for one region, across species."),
           if (isTRUE(initial_neuron_methods$enabled)) tags$li(strong("Neuron methods"), " -- inspect source-level primate cortex and V1 counts, plus descriptive comparisons to HH."),
-          tags$li(strong("Repository Explorer"), " -- browse the source files behind the numbers and open them on GitHub.")
+          tags$li(strong("Repository Explorer"), " -- browse the data files behind the numbers and open them on GitHub. Publisher PDFs and supplements are held in a private repository and are not listed.")
         ),
         div(class = "rule-box",
           strong("Reading the numbers: "),
@@ -2298,7 +2298,9 @@ server <- function(input, output, session) {
     dat <- filtered_files()
     tagList(
       strong(format(nrow(dat), big.mark = ",")),
-      " matching files in repository"
+      " matching files in repository",
+      tags$br(),
+      tags$small("PDFs and publisher supplements are held in a private source repository and are not listed.")
     )
   })
 
@@ -2358,7 +2360,7 @@ server <- function(input, output, session) {
       row <- selected_file()
       if (is.null(row)) stop("Select a file first.", call. = FALSE)
       cached <- gh_fetch(row$relative_path)
-      if (is.null(cached)) stop("Could not download the selected file from GitHub.", call. = FALSE)
+      if (is.null(cached)) stop("Could not download the selected file from GitHub (publisher PDFs and supplements are held in a private repository and cannot be downloaded here).", call. = FALSE)
       ok <- file.copy(cached, file, overwrite = TRUE)
       if (!ok) stop("Could not copy the selected file.", call. = FALSE)
     }

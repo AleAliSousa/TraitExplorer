@@ -400,3 +400,24 @@ testServer(env$server, {
   }
   session$setInputs(tr_kind = "S", tr_search = "neocortex"); cat(sprintf("[%s] brain-structure pairs matching 'neocortex'=%d\n", label, nrow(tr_filtered())))
 })
+# Repository Explorer (data repository step 42): publisher files are not listed
+fake_tree <- list(tree = lapply(c("A_etal_2000/a.pdf", "A_etal_2000/B.PDF", "A_etal_2000/s1.docx", "A_etal_2000/data.csv", "A_etal_2000/x.xlsx",
+                                  "B_etal_2001/\u00e9.docx", ".gitignore"), function(p) list(path = p, type = "blob", size = 2048)))
+hidden <- c("A_etal_2000/s1.docx", stringi::stri_trans_nfd("B_etal_2001/\u00e9.docx"))
+idx_fake <- env$build_index(fake_tree, hidden_paths = hidden)
+stopifnot(identical(sort(idx_fake$relative_path), c("A_etal_2000/data.csv", "A_etal_2000/x.xlsx")),
+          nrow(env$build_index(fake_tree)) == 4L)
+cat(sprintf("[%s] file browser, stale listing: %d of 7 paths listed (pdf, PDF, 2 registered paths (one in NFD) and a dotfile hidden; no register: %d)\n",
+            label, nrow(idx_fake), nrow(env$build_index(fake_tree))))
+testServer(env$server, {
+  reg <- env$load_private_source_paths()
+  idx <- rv$index_tbl
+  session$setInputs(file_search = "", file_extension = "All", file_year = "All", file_papers_only = FALSE, file_public_only = FALSE)
+  ft <- filtered_files()
+  session$setInputs(file_extension = "pdf"); n_pdf <- nrow(filtered_files())
+  session$setInputs(file_extension = "All")
+  stopifnot(!any(tolower(idx$extension) == "pdf"), !any(env$nfc_path(idx$relative_path) %in% reg), n_pdf == 0L, nrow(ft) == nrow(idx),
+            !is.null(output$file_table), grepl("not listed", paste(unlist(output$repo_status), collapse = " "), fixed = TRUE))
+  cat(sprintf("[%s] file browser: %d files listed, pdf=%d, registered paths listed=%d (register rows=%d), table and status render=TRUE\n", label,
+              nrow(idx), sum(tolower(idx$extension) == "pdf"), sum(env$nfc_path(idx$relative_path) %in% reg), length(reg)))
+})
