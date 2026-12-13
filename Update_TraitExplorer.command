@@ -4,7 +4,7 @@
 #
 #   • DOUBLE-CLICK this file in Finder, or run:  bash Update_TraitExplorer.command
 #
-# It asks whether to rebuild Evo-M1-Trait-Data first, and for a commit message,
+# It asks whether to rebuild Evo-Trait-Data first, and for a commit message,
 # then hands off to update_traitexplorer.R, which does
 #   [Evo-M1 rebuild + app update] -> test -> commit -> push -> deploy
 # stopping at the first failure.
@@ -31,7 +31,7 @@ for a in "$@"; do
 done
 if [ "$has_evo" -eq 0 ]; then
   echo
-  read -r -p "Also rebuild Evo-M1-Trait-Data and update its app first? This runs all build scripts and can take a while. [y/N] " evo || evo=""
+  read -r -p "Also rebuild Evo-Trait-Data and update its app first? This runs all build scripts and can take a while. [y/N] " evo || evo=""
   case "$evo" in [yY]*) args+=("--with-evom1") ;; esac
 fi
 

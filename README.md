@@ -1,6 +1,6 @@
 # TraitExplorer
 
-Shiny application for exploring the [Evo-M1-Trait-Data](https://github.com/AleAliSousa/Evo-M1-Trait-Data) comparative trait database, featuring first-class specimen tracking and multi-domain comparative trait search.
+Shiny application for exploring the [Evo-Trait-Data](https://github.com/AleAliSousa/Evo-Trait-Data) comparative trait database, featuring first-class specimen tracking and multi-domain comparative trait search.
 
 ## Features
 
@@ -68,7 +68,7 @@ Shiny application for exploring the [Evo-M1-Trait-Data](https://github.com/AleAl
 ## Files
 
 - `app.R` - Shiny application (UI + server)
-- `data_layer.R` - public data access: fetches Evo-M1-Trait-Data from GitHub, caches it locally, builds the public tables the app displays. Sourced by both `app.R` and `refresh_cache.R`.
+- `data_layer.R` - public data access: fetches Evo-Trait-Data from GitHub, caches it locally, builds the public tables the app displays. Sourced by both `app.R` and `refresh_cache.R`.
 - `neuron_methods.R` - local audit loader, reviewed public projection gate, and Neuron methods filters. It never uses `data_layer.R` fetch or cache helpers.
 - `structure_reconcile.R` - Structure Profile and Trait Reconciliation functions, shared with the Evo-M1 app (`__ShinyApp/structure_reconcile.R`); keep the two copies identical
 - `refresh_cache.R` - standalone script (`Rscript refresh_cache.R`) that updates the local GitHub cache without launching Shiny. Run this whenever the data repo has changed and you want the next launch to be instant.
@@ -78,13 +78,13 @@ Shiny application for exploring the [Evo-M1-Trait-Data](https://github.com/AleAl
 
 ## Data location
 
-The public trait and specimen views have **no local-repository dependency**. Their tables are fetched over HTTPS from `github.com/AleAliSousa/Evo-M1-Trait-Data` and cached under `TraitExplorer/.gh_cache/` (mirroring the repo's folder layout) purely for speed on repeat launches. Deleting `.gh_cache/` just means the next load re-downloads. The Neuron methods view reads either an approved bundled published-source projection or a separate local restricted directory as described below.
+The public trait and specimen views have **no local-repository dependency**. Their tables are fetched over HTTPS from `github.com/AleAliSousa/Evo-Trait-Data` and cached under `TraitExplorer/.gh_cache/<owner>__<repo>__<branch>/` (mirroring the repo's folder layout) purely for speed on repeat launches. The cache is keyed by owner, repository and branch, so a cache filled from another repository (for example the repository's former name) is never read; files lying directly in `.gh_cache/` from earlier versions are ignored (the app says so at start-up) and can be deleted. Deleting `.gh_cache/` just means the next load re-downloads. The Neuron methods view reads either an approved bundled published-source projection or a separate local restricted directory as described below.
 
 To point at a fork, a different branch, or a private mirror:
 
 ```r
 Sys.setenv(TRAIT_DATA_OWNER = "your-org")        # default: AleAliSousa
-Sys.setenv(TRAIT_DATA_REPO_NAME = "your-repo")   # default: Evo-M1-Trait-Data
+Sys.setenv(TRAIT_DATA_REPO_NAME = "your-repo")   # default: Evo-Trait-Data
 Sys.setenv(TRAIT_DATA_BRANCH = "your-branch")    # default: main
 shiny::runApp("/path/to/TraitExplorer")
 ```
@@ -93,10 +93,10 @@ shiny::runApp("/path/to/TraitExplorer")
 
 ## Previewing un-pushed data (optional)
 
-Set `TRAIT_DATA_LOCAL_DIR` to a local checkout of Evo-M1-Trait-Data to run the app against files that are not yet on GitHub (e.g. a crosswalk edit you want to see before committing):
+Set `TRAIT_DATA_LOCAL_DIR` to a local checkout of Evo-Trait-Data to run the app against files that are not yet on GitHub (e.g. a crosswalk edit you want to see before committing):
 
 ```r
-Sys.setenv(TRAIT_DATA_LOCAL_DIR = "/path/to/Evo-M1-Trait-Data")
+Sys.setenv(TRAIT_DATA_LOCAL_DIR = "/path/to/Evo-Trait-Data")
 shiny::runApp("/path/to/TraitExplorer")
 ```
 
@@ -146,7 +146,7 @@ source("run_app.R")
 
 ## Deploying to the web
 
-TraitExplorer has its own shinyapps.io app, separate from `evo-m1-brain-traits` (the Evo-M1-Trait-Data repo's app). Deployment uploads app code (`app.R`, `data_layer.R`, `neuron_methods.R`, `structure_reconcile.R`, `config.R`) and, only when the approval manifest verifies, the exact reviewed public projection CSVs plus that manifest. The full restricted audit directory is never uploaded. With no approved projection, the deployed app has no Neuron methods tab. Public trait data still comes from GitHub at runtime, so a pure public-trait-data change needs no redeploy; a change to the approved neuron-method projection does.
+TraitExplorer has its own shinyapps.io app, separate from `evo-m1-brain-traits` (the Evo-Trait-Data repo's app). Deployment uploads app code (`app.R`, `data_layer.R`, `neuron_methods.R`, `structure_reconcile.R`, `config.R`) and, only when the approval manifest verifies, the exact reviewed public projection CSVs plus that manifest. The full restricted audit directory is never uploaded. With no approved projection, the deployed app has no Neuron methods tab. Public trait data still comes from GitHub at runtime, so a pure public-trait-data change needs no redeploy; a change to the approved neuron-method projection does.
 
 `__compiled/compiled_long.csv.gz` must be on the data repo's branch before a `data_layer.R` that reads it is deployed; otherwise the app stops at start-up.
 

@@ -1,7 +1,7 @@
 # data_layer.R
-# All data access for TraitExplorer: fetching Evo-M1-Trait-Data from GitHub,
+# All data access for TraitExplorer: fetching Evo-Trait-Data from GitHub,
 # caching it locally, and building the tables the app displays. No function
-# in this file ever reads the user's local Evo-M1-Trait-Data checkout --
+# in this file ever reads the user's local Evo-Trait-Data checkout --
 # TraitExplorer's only source of truth is the GitHub repository named below.
 #
 # Sourced by both app.R (interactively, inside Shiny) and refresh_cache.R
@@ -22,7 +22,7 @@ if (length(missing_data_packages)) {
 
 `%||%` <- function(x, y) if (is.null(x) || !length(x) || is.na(x)) y else x
 
-# Some Evo-M1-Trait-Data paths carry non-ASCII characters (e.g.
+# Some Evo-Trait-Data paths carry non-ASCII characters (e.g.
 # "Barbeito-Andr\u00e9s_etal_2019/"). Under a C/POSIX locale (the R default on many
 # servers and CI runners), base functions like dirname()/basename() abort
 # with "unable to translate ... to native encoding" the moment they see one.
@@ -41,7 +41,7 @@ if (l10n_info()$`UTF-8` != TRUE) {
 # config.R (if present, sourced by app.R before this file) may set
 # GITHUB_OWNER / GITHUB_REPO / GITHUB_BRANCH. Fall back to the known repo.
 if (!exists("GITHUB_OWNER"))  GITHUB_OWNER  <- Sys.getenv("TRAIT_DATA_OWNER",  unset = "AleAliSousa")
-if (!exists("GITHUB_REPO"))   GITHUB_REPO   <- Sys.getenv("TRAIT_DATA_REPO_NAME", unset = "Evo-M1-Trait-Data")
+if (!exists("GITHUB_REPO"))   GITHUB_REPO   <- Sys.getenv("TRAIT_DATA_REPO_NAME", unset = "Evo-Trait-Data")
 if (!exists("GITHUB_BRANCH")) GITHUB_BRANCH <- Sys.getenv("TRAIT_DATA_BRANCH", unset = "main")
 
 GITHUB_BASE_URL <- sprintf("https://github.com/%s/%s/blob/%s", GITHUB_OWNER, GITHUB_REPO, GITHUB_BRANCH)
@@ -53,10 +53,25 @@ API_TREE_URL    <- sprintf(
 
 # Every file TraitExplorer reads is fetched from GitHub and cached here,
 # mirroring the repo's folder layout. This is NOT the user's local
-# Evo-M1-Trait-Data checkout -- it is a private, disposable cache the app
+# Evo-Trait-Data checkout -- it is a private, disposable cache the app
 # manages itself; deleting it just means the next load re-downloads.
-CACHE_DIR <- Sys.getenv("TRAITEXPLORER_CACHE_DIR", unset = file.path(app_dir, ".gh_cache"))
+#
+# The cache is KEYED by owner, repository and branch: CACHE_DIR is a sub-folder
+# of CACHE_ROOT named <owner>__<repo>__<branch>. A cache filled from one
+# repository (e.g. before a repository was renamed) is therefore never read
+# under another name, and a repository whose listing cannot be fetched stops
+# the app instead of silently serving another repository's tree. Cached files
+# are still never revalidated within one key (use Refresh / refresh_cache.R).
+# Keep gh_cache_key() identical to the copy in check_setup.R.
+gh_cache_key <- function(owner, repo, branch)
+  gsub("[^A-Za-z0-9._-]", "_", paste(owner, repo, branch, sep = "__"))
+CACHE_ROOT <- Sys.getenv("TRAITEXPLORER_CACHE_DIR", unset = file.path(app_dir, ".gh_cache"))
+CACHE_DIR  <- file.path(CACHE_ROOT, gh_cache_key(GITHUB_OWNER, GITHUB_REPO, GITHUB_BRANCH))
 dir.create(CACHE_DIR, recursive = TRUE, showWarnings = FALSE)
+if (file.exists(file.path(CACHE_ROOT, "_tree.json")))
+  message("TraitExplorer: ignoring the un-keyed cache files directly in ", CACHE_ROOT,
+          " (written by an earlier version, possibly from another repository; safe to delete). ",
+          "This version reads and writes only ", CACHE_DIR, ".")
 
 # Shared with the Evo-M1 app (__ShinyApp/structure_reconcile.R): structure
 # profile within a species and cross-source trait reconciliation. Keep the
@@ -65,7 +80,7 @@ source(file.path(app_dir, "structure_reconcile.R"), local = TRUE)
 
 gh_ua <- httr::user_agent("TraitExplorer (https://github.com/AleAliSousa/TraitExplorer)")
 
-# OPT-IN preview of a local Evo-M1-Trait-Data checkout. Off by default: the
+# OPT-IN preview of a local Evo-Trait-Data checkout. Off by default: the
 # app's source of truth stays GitHub. Set TRAIT_DATA_LOCAL_DIR to the folder
 # of a local checkout (e.g. the OneDrive copy) to preview data edits BEFORE
 # they are pushed -- the tree listing is built from the folder and every

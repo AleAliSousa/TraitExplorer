@@ -1,10 +1,10 @@
 # TraitExplorer
-# Shiny interface for exploring the Evo-M1-Trait-Data repository,
+# Shiny interface for exploring the Evo-Trait-Data repository,
 # with first-class specimen tracking, comparative trait search, region and
 # structure-profile comparison within a species, and cross-source trait reconciliation.
 #
 # Public data is fetched from GitHub (see data_layer.R) and cached under
-# .gh_cache/ next to this file. The optional Neuron methods tab reads the
+# .gh_cache/<owner>__<repo>__<branch>/ next to this file. The optional Neuron methods tab reads the
 # restricted comparison CSVs directly from TRAIT_NEURON_COMPARISON_DIR; they never enter
 # the public feed or GitHub cache.
 
@@ -711,9 +711,9 @@ ui <- fluidPage(
       br(),
       div(style = "max-width: 850px;",
         h3("TraitExplorer"),
-        p("Interactive browser for the Evo-M1-Trait-Data comparative trait database and harmonized specimen crosswalk."),
+        p("Interactive browser for the Evo-Trait-Data comparative trait database and harmonized specimen crosswalk."),
         p(strong("Data source: "), sprintf("github.com/%s/%s@%s", GITHUB_OWNER, GITHUB_REPO, GITHUB_BRANCH)),
-        p(class = "small-note", "Public trait and specimen tables come from that GitHub repository and are cached under .gh_cache/. The optional local Neuron methods view reads separate restricted comparison CSVs directly from TRAIT_NEURON_COMPARISON_DIR when configured; those rows are never added to the public feed or cache."),
+        p(class = "small-note", "Public trait and specimen tables come from that GitHub repository and are cached under .gh_cache/ (one sub-folder per owner, repository and branch). The optional local Neuron methods view reads separate restricted comparison CSVs directly from TRAIT_NEURON_COMPARISON_DIR when configured; those rows are never added to the public feed or cache."),
         p(class = "small-note", uiOutput("about_loaded_at", inline = TRUE)),
         hr(),
         h4("Specimen Information Architecture"),

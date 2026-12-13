@@ -3,9 +3,9 @@
 # TraitExplorer from your own computer. Run it after you change the app code
 # (app.R, data_layer.R, structure_reconcile.R, ...) and it will:
 #
-#   0. EVO-M1  (optional, --with-evom1) rebuild Evo-M1-Trait-Data and update
-#              its app first: run_all_scripts_v2.R, run_all_scripts_v3.py,
-#              then update_shinyapp.R (build -> push -> deploy). Done FIRST so
+#   0. EVO-M1  (optional, --with-evom1) rebuild Evo-Trait-Data and update
+#              its app first: _run_all_scripts_v2.R, _run_all_scripts_v3.py,
+#              then __shinyapp_update.R (build -> push -> deploy). Done FIRST so
 #              the TraitExplorer test below reads the freshly pushed data.
 #              Any failure stops everything.
 #   1. TEST    run test_app.R headless against GitHub. If anything fails,
@@ -14,7 +14,7 @@
 #              commit them, then PUSH to GitHub (AleAliSousa/TraitExplorer)
 #   3. DEPLOY  re-upload the app to shinyapps.io via deploy_traitexplorer.R
 #              (needed whenever app code changes; a pure DATA change in
-#              Evo-M1-Trait-Data never needs this -- the live app reads GitHub)
+#              Evo-Trait-Data never needs this -- the live app reads GitHub)
 #
 # Also checks that structure_reconcile.R is identical to the Evo-M1 app's copy
 # (__ShinyApp/structure_reconcile.R) and warns if the two have drifted.
@@ -31,7 +31,7 @@
 # OPTIONS  (append to the Rscript / launcher command, in any order)
 # ---------------------------------------------------------------------------
 #   --message "text"  commit message (also --message=text, or -m "text")
-#   --with-evom1  first rebuild Evo-M1-Trait-Data and update its Shiny app
+#   --with-evom1  first rebuild Evo-Trait-Data and update its Shiny app
 #                 (step 0; the launcher asks about this)
 #   --no-test     skip test_app.R (not recommended)
 #   --no-push     commit locally but do not push to GitHub
@@ -39,10 +39,12 @@
 #   --no-commit   test (and deploy, unless --no-deploy) without committing
 #   --all         stage EVERY change in the folder, including untracked files
 #                 (by default only the app files + already-tracked files)
+#   --skip-drift-check  do not compare structure_reconcile.R with the Evo-M1
+#                 app's copy (by default a missing Evo-Trait-Data folder stops the run)
 #   --help        show this list and exit
 #
-# Set EVOM1_REPO to the Evo-M1-Trait-Data folder if it is not at
-# ~/Library/CloudStorage/OneDrive-AllenInstitute/Species/Evo-M1-Trait-Data
+# The Evo-Trait-Data folder is looked for ONLY at EVOM1_REPO, else beside this
+# folder (<parent of TraitExplorer>/Evo-Trait-Data). No other place is searched.
 # =============================================================================
 
 `%||%` <- function(a, b) if (is.null(a) || length(a) == 0 || is.na(a[1])) b else a
@@ -56,7 +58,7 @@
 .argv <- commandArgs(trailingOnly = TRUE)
 .self <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)[1] %||% "")
 if ("--help" %in% .argv || "-h" %in% .argv) {
-  if (nzchar(.self)) cat(readLines(.self)[seq_len(45)], sep = "\n")
+  if (nzchar(.self)) cat(readLines(.self)[seq_len(47)], sep = "\n")
   quit(save = "no", status = 0)
 }
 DO_TEST   <- !("--no-test"   %in% .argv)
@@ -65,8 +67,7 @@ DO_PUSH   <- !("--no-push"   %in% .argv) && DO_COMMIT
 DO_DEPLOY <- !("--no-deploy" %in% .argv)
 STAGE_ALL <-  ("--all"       %in% .argv)
 DO_EVOM1  <-  ("--with-evom1" %in% .argv)
-EVOM1_REPO <- path.expand(Sys.getenv("EVOM1_REPO",
-  "~/Library/CloudStorage/OneDrive-AllenInstitute/Species/Evo-M1-Trait-Data"))
+SKIP_DRIFT <-  ("--skip-drift-check" %in% .argv)
 MSG <- {
   m <- sub("^--message=", "", grep("^--message=", .argv, value = TRUE))
   i <- which(.argv %in% c("--message", "-m"))
@@ -93,6 +94,10 @@ APP <- find_app()
 if (!all(file.exists(file.path(APP, c("app.R", "data_layer.R")))))
   .die("app.R / data_layer.R not found in: ", APP)
 message("TraitExplorer folder: ", APP)
+
+# The Evo-Trait-Data folder: EVOM1_REPO if set, else the sibling of this folder.
+.evo_env <- Sys.getenv("EVOM1_REPO", unset = "")
+EVOM1_REPO <- path.expand(if (nzchar(.evo_env)) .evo_env else file.path(dirname(APP), "Evo-Trait-Data"))
 message("Commit message: ", MSG)
 
 R_BIN <- file.path(R.home("bin"), "Rscript")
@@ -100,7 +105,7 @@ git <- function(...) suppressWarnings(
   system2("git", c("-C", shQuote(APP), ...), stdout = TRUE, stderr = TRUE))
 git_ok <- function(out) is.null(attr(out, "status")) || attr(out, "status") == 0
 
-# ---- 0. (optional) rebuild Evo-M1-Trait-Data and update its app -----------------
+# ---- 0. (optional) rebuild Evo-Trait-Data and update its app -----------------
 run_r <- function(path) {
   runner <- path.expand(path)
   if (!file.exists(runner)) stop("Runner not found: ", runner, call. = FALSE)
@@ -122,14 +127,14 @@ run_py <- function(path, python = "python3") {
 }
 
 if (DO_EVOM1) {
-  .step("0/3  Rebuilding Evo-M1-Trait-Data and updating its app (", EVOM1_REPO, ") …")
+  .step("0/3  Rebuilding Evo-Trait-Data and updating its app (", EVOM1_REPO, ") …")
   if (!dir.exists(EVOM1_REPO))
-    .die("Evo-M1-Trait-Data folder not found: ", EVOM1_REPO,
+    .die("Evo-Trait-Data folder not found: ", EVOM1_REPO,
          "\n    Set EVOM1_REPO to its location, or run without --with-evom1.")
   tryCatch({
-    run_r(file.path(EVOM1_REPO, "run_all_scripts_v2.R"))
-    run_py(file.path(EVOM1_REPO, "run_all_scripts_v3.py"))
-    run_r(file.path(EVOM1_REPO, "update_shinyapp.R"))
+    run_r(file.path(EVOM1_REPO, "_run_all_scripts_v2.R"))
+    run_py(file.path(EVOM1_REPO, "_run_all_scripts_v3.py"))
+    run_r(file.path(EVOM1_REPO, "__shinyapp_update.R"))
   }, error = function(e) .die(conditionMessage(e),
        "\n    Stopped before TraitExplorer: nothing in TraitExplorer was tested, ",
        "committed or deployed."))
@@ -138,22 +143,18 @@ if (DO_EVOM1) {
 
 # ---- structure_reconcile.R must match the Evo-M1 app's copy ----------------------
 .step("Checking structure_reconcile.R against the Evo-M1 app's copy …")
-evo_candidates <- unique(c(
-  file.path(EVOM1_REPO, "__ShinyApp"),
-  file.path(dirname(APP), "Species", "Evo-M1-Trait-Data", "__ShinyApp"),
-  file.path(dirname(APP), "Evo-M1-Trait-Data", "__ShinyApp"),
-  Sys.glob(file.path(path.expand("~/Library/CloudStorage"), "*", "*", "Evo-M1-Trait-Data", "__ShinyApp")),
-  Sys.glob(file.path(path.expand("~/Library/CloudStorage"), "*", "*", "*", "Evo-M1-Trait-Data", "__ShinyApp"))
-))
-evo_copy <- file.path(evo_candidates, "structure_reconcile.R")
-evo_copy <- evo_copy[file.exists(evo_copy)][1]
+evo_copy <- file.path(EVOM1_REPO, "__ShinyApp", "structure_reconcile.R")
 mine <- file.path(APP, "structure_reconcile.R")
 if (!file.exists(mine)) {
   .warn("structure_reconcile.R is missing from TraitExplorer; the Structure Profile ",
         "and Trait Reconciliation tabs need it.")
-} else if (is.na(evo_copy)) {
-  .warn("Could not find the Evo-M1 app's copy to compare (set EVOM1_REPO to the ",
-        "Evo-M1-Trait-Data folder). Skipping the drift check.")
+} else if (SKIP_DRIFT) {
+  .warn("Skipping the drift check (--skip-drift-check).")
+} else if (!file.exists(evo_copy)) {
+  .die("Cannot find the Evo-M1 app's copy of structure_reconcile.R at ", evo_copy,
+       "\n    Set EVOM1_REPO to the Evo-Trait-Data folder (default: beside the TraitExplorer ",
+       "folder), or re-run with --skip-drift-check.",
+       "\n    TraitExplorer was not tested, committed, pushed or deployed.")
 } else if (identical(unname(tools::md5sum(mine)), unname(tools::md5sum(evo_copy)))) {
   .ok("Identical to ", evo_copy)
 } else {
@@ -164,7 +165,7 @@ if (!file.exists(mine)) {
 
 # ---- 1. TEST ------------------------------------------------------------------
 if (DO_TEST) {
-  .step("1/3  Running test_app.R (reads Evo-M1-Trait-Data from GitHub; ~1 min) …")
+  .step("1/3  Running test_app.R (reads Evo-Trait-Data from GitHub; ~1 min) …")
   if (!file.exists(file.path(APP, "test_app.R"))) .die("test_app.R not found in ", APP)
   out <- suppressWarnings(system2(R_BIN, shQuote(file.path(APP, "test_app.R")),
                                   stdout = TRUE, stderr = TRUE))

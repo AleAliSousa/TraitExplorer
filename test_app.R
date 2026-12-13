@@ -1,5 +1,5 @@
 # test_app.R -- headless regression test for TraitExplorer.
-# Usage: Rscript test_app.R [path-to-local-Evo-M1-Trait-Data] [label]
+# Usage: Rscript test_app.R [path-to-local-Evo-Trait-Data] [label]
 # Without a path it tests against GitHub (the deployed configuration).
 # Exercises every tab's server logic via shiny::testServer, including the
 # Region Comparison pairing and an inspector sweep over one specimen per
@@ -13,6 +13,10 @@ app_dir <- dirname(normalizePath(sub("^--file=", "", grep("^--file=", commandArg
 if (is.na(app_dir) || !file.exists(file.path(app_dir, "app.R"))) app_dir <- getwd()
 setwd(app_dir)
 env <- new.env(); suppressMessages(sys.source("app.R", envir = env))
+# The cache is keyed by owner/repository/branch, so a cache of another repository cannot be served.
+stopifnot(identical(basename(env$CACHE_DIR), env$gh_cache_key(env$GITHUB_OWNER, env$GITHUB_REPO, env$GITHUB_BRANCH)),
+          grepl(env$GITHUB_REPO, basename(env$CACHE_DIR), fixed = TRUE))
+cat(sprintf("[%s] cache dir keyed by repository: %s\n", label, basename(env$CACHE_DIR)))
 
 # A candidate public projection is off until its manifest is explicitly
 # approved and all listed files match their hashes and row counts.

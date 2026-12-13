@@ -2,7 +2,7 @@
 # refresh_cache.R
 #
 # Standalone update script for TraitExplorer's GitHub cache. Run this
-# whenever Evo-M1-Trait-Data has changed upstream (new paper folder, an
+# whenever Evo-Trait-Data has changed upstream (new paper folder, an
 # updated compiled table, a crosswalk edit) and you want TraitExplorer's
 # NEXT launch to pick it up immediately rather than fetching on first use.
 #

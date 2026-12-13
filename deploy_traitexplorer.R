@@ -3,7 +3,7 @@
 #
 # Deploys TraitExplorer to shinyapps.io.
 #
-# Public trait data comes from Evo-M1-Trait-Data on GitHub at runtime (see
+# Public trait data comes from Evo-Trait-Data on GitHub at runtime (see
 # data_layer.R). The restricted neuron-method audit stays local. Only a
 # separately reviewed projection with an APPROVED, hash-verified manifest can
 # enter this deployment bundle. Redeploy when app code or that projection changes.
