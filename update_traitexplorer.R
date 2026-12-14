@@ -16,7 +16,7 @@
 #              (needed whenever app code changes; a pure DATA change in
 #              Evo-Trait-Data never needs this -- the live app reads GitHub)
 #
-# Also checks that structure_reconcile.R is identical to the Evo-M1 app's copy
+# Also checks that structure_reconcile.R is identical to the Evo-Trait-Data app's copy
 # (__ShinyApp/structure_reconcile.R) and warns if the two have drifted.
 #
 # ---------------------------------------------------------------------------
@@ -39,7 +39,7 @@
 #   --no-commit   test (and deploy, unless --no-deploy) without committing
 #   --all         stage EVERY change in the folder, including untracked files
 #                 (by default only the app files + already-tracked files)
-#   --skip-drift-check  do not compare structure_reconcile.R with the Evo-M1
+#   --skip-drift-check  do not compare structure_reconcile.R with the Evo-Trait-Data
 #                 app's copy (by default a missing Evo-Trait-Data folder stops the run)
 #   --help        show this list and exit
 #
@@ -131,6 +131,15 @@ if (DO_EVOM1) {
   if (!dir.exists(EVOM1_REPO))
     .die("Evo-Trait-Data folder not found: ", EVOM1_REPO,
          "\n    Set EVOM1_REPO to its location, or run without --with-evom1.")
+  # The public updater must deploy the NEW app name (evo-trait-data). Under the old name it would put the full app
+  # back over the "moved" page at the old address (step 46), so the route stops here, before anything runs.
+  .upd <- file.path(EVOM1_REPO, "__shinyapp_update.R")
+  if (file.exists(.upd)) {
+    .upd_code <- grep("^\\s*#", readLines(.upd, warn = FALSE), value = TRUE, invert = TRUE)
+    if (any(grepl("evo-m1-brain-traits", .upd_code, fixed = TRUE)))
+      .die("__shinyapp_update.R in ", EVOM1_REPO, " still deploys the OLD app name (evo-m1-brain-traits); it must deploy evo-trait-data.",
+           "\n    Update the Evo-Trait-Data folder first. Nothing was run.")
+  }
   tryCatch({
     run_r(file.path(EVOM1_REPO, "_run_all_scripts_v2.R"))
     run_py(file.path(EVOM1_REPO, "_run_all_scripts_v3.py"))
@@ -138,11 +147,11 @@ if (DO_EVOM1) {
   }, error = function(e) .die(conditionMessage(e),
        "\n    Stopped before TraitExplorer: nothing in TraitExplorer was tested, ",
        "committed or deployed."))
-  .ok("Evo-M1 data rebuilt, pushed and its app updated.")
+  .ok("Evo-Trait-Data rebuilt, pushed and its app (evo-trait-data) updated.")
 }
 
-# ---- structure_reconcile.R must match the Evo-M1 app's copy ----------------------
-.step("Checking structure_reconcile.R against the Evo-M1 app's copy …")
+# ---- structure_reconcile.R must match the Evo-Trait-Data app's copy ----------------------
+.step("Checking structure_reconcile.R against the Evo-Trait-Data app's copy …")
 evo_copy <- file.path(EVOM1_REPO, "__ShinyApp", "structure_reconcile.R")
 mine <- file.path(APP, "structure_reconcile.R")
 if (!file.exists(mine)) {
@@ -151,7 +160,7 @@ if (!file.exists(mine)) {
 } else if (SKIP_DRIFT) {
   .warn("Skipping the drift check (--skip-drift-check).")
 } else if (!file.exists(evo_copy)) {
-  .die("Cannot find the Evo-M1 app's copy of structure_reconcile.R at ", evo_copy,
+  .die("Cannot find the Evo-Trait-Data app's copy of structure_reconcile.R at ", evo_copy,
        "\n    Set EVOM1_REPO to the Evo-Trait-Data folder (default: beside the TraitExplorer ",
        "folder), or re-run with --skip-drift-check.",
        "\n    TraitExplorer was not tested, committed, pushed or deployed.")

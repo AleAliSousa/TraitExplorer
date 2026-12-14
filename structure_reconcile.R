@@ -1,5 +1,5 @@
 # =============================================================================
-# structure_reconcile.R -- shared by the Evo-M1 app (__ShinyApp/app.R) and
+# structure_reconcile.R -- shared by the Evo-Trait-Data app (__ShinyApp/app.R) and
 # TraitExplorer (TraitExplorer/app.R). Keep the two copies identical.
 #
 # Two features, both pure data functions over one long table with columns

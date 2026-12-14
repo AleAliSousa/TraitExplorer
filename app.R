@@ -449,7 +449,7 @@ ui <- fluidPage(
             "Variables that look like the same trait from different sources (same structure, ",
             "measurement, unit and life-stage/sex scope, or the same name once the source tag ",
             "is removed), compared species by species. Raw trait-table columns are shown ",
-            "beside the merges that supersede them in the Evo-M1 app."),
+            "beside the merges that supersede them in the Evo-Trait-Data app."),
           br(),
           selectizeInput("tr_verdict", "Verdict", choices = SR_VERDICTS,
                          selected = setdiff(SR_VERDICTS, "no shared species (complementary coverage)"),
@@ -717,7 +717,7 @@ ui <- fluidPage(
         p(class = "small-note", uiOutput("about_loaded_at", inline = TRUE)),
         hr(),
         h4("Specimen Information Architecture"),
-        p("TraitExplorer implements the Evo-M1 specimen identity model resolving two distinct data-integrity problems:"),
+        p("TraitExplorer implements the Evo-Trait-Data specimen identity model resolving two distinct data-integrity problems:"),
         tags$ol(
           tags$li(strong("One individual, many labels: "), "Resolvable at the specimen level (e.g. gibbon Disco / GPZ-5542 or orangutan YN85-38). A single physical individual tracked across publications under conflicting labels is given one stable canonical ID and resolved with evidence."),
           tags$li(strong("One label, many individuals: "), "Taxon concepts pooling multiple animals (such as pre-2001 Pongo pygmaeus s.l. pooling Bornean and Sumatran animals). A pooled mean under a broad concept cannot be un-averaged and is pinned to its concept.")

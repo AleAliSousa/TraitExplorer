@@ -73,7 +73,7 @@ if (file.exists(file.path(CACHE_ROOT, "_tree.json")))
           " (written by an earlier version, possibly from another repository; safe to delete). ",
           "This version reads and writes only ", CACHE_DIR, ".")
 
-# Shared with the Evo-M1 app (__ShinyApp/structure_reconcile.R): structure
+# Shared with the Evo-Trait-Data app (__ShinyApp/structure_reconcile.R): structure
 # profile within a species and cross-source trait reconciliation. Keep the
 # two copies identical.
 source(file.path(app_dir, "structure_reconcile.R"), local = TRUE)
@@ -456,7 +456,7 @@ load_specimen_system <- function(tree, force = FALSE) {
 
 # Reads the ONE table the database feeds to the apps, __compiled/
 # compiled_long.csv.gz (built in the data repo by __compiled/build_compiled.R;
-# the Evo-M1 app reads the same file). Every trait value TraitExplorer shows in
+# the Evo-Trait-Data app reads the same file). Every trait value TraitExplorer shows in
 # Trait Search, Species Coverage, Structure Profile and Trait Reconciliation
 # comes from it. There is no fallback: if the file cannot be fetched or is not
 # that table, stop and say so.
@@ -515,7 +515,7 @@ dataset_display <- function(x, labels) {
   d <- unname(labels[as.character(x)])
   ifelse(is.na(d) | !nzchar(d), as.character(x), d)
 }
-# A category value as shown: a blank one is named, as in the Evo-M1 app.
+# A category value as shown: a blank one is named, as in the Evo-Trait-Data app.
 category_value <- function(x, blank) { x <- as.character(x); x[is.na(x) | !nzchar(x)] <- blank; x }
 
 # The eight datasets of the compiled table that Region Comparison lists, under the domain tag the tab and
@@ -573,11 +573,11 @@ load_trait_data <- function(compiled, force = FALSE) {
 }
 
 # --------------------------------------------------
-# HARMONIZED VALUES (Evo-M1 app labels) -- for the Structure Profile and
+# HARMONIZED VALUES (Evo-Trait-Data app labels) -- for the Structure Profile and
 # Trait Reconciliation tabs
 # --------------------------------------------------
 # The values are the compiled table itself: the same rows, labels and datasets
-# the Evo-M1 app shows, because both apps read the one file. TraitExplorer no
+# the Evo-Trait-Data app shows, because both apps read the one file. TraitExplorer no
 # longer carries a port of the app's loader or reads a feed list. Every
 # source column is served under its compiled label (data repository step 30:
 # the map, __compiled/item_columns.csv, and fill-only derived traits,
