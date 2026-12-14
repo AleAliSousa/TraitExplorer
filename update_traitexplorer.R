@@ -3,7 +3,7 @@
 # TraitExplorer from your own computer. Run it after you change the app code
 # (app.R, data_layer.R, structure_reconcile.R, ...) and it will:
 #
-#   0. EVO-M1  (optional, --with-evom1) rebuild Evo-Trait-Data and update
+#   0. EVO TRAIT (optional, --with-evom1) rebuild Evo-Trait-Data and update
 #              its app first: _run_all_scripts_v2.R, _run_all_scripts_v3.py,
 #              then __shinyapp_update.R (build -> push -> deploy). Done FIRST so
 #              the TraitExplorer test below reads the freshly pushed data.

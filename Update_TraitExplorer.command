@@ -6,7 +6,7 @@
 #
 # It asks whether to rebuild Evo-Trait-Data first, and for a commit message,
 # then hands off to update_traitexplorer.R, which does
-#   [Evo-M1 rebuild + app update] -> test -> commit -> push -> deploy
+#   [Evo Trait rebuild + app update] -> test -> commit -> push -> deploy
 # stopping at the first failure.
 # Pass options straight through, e.g.:  bash Update_TraitExplorer.command --no-deploy
 #
