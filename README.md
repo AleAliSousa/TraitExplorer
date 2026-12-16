@@ -144,6 +144,13 @@ source("run_app.R")
 
 `check_setup.R` verifies required packages are installed and that GitHub is reachable (falling back to the last-known cache if not). The app is read-only over the source data either way.
 
+## Licence
+
+The code of TraitExplorer is released under the MIT licence (file `LICENSE`). The data the app shows come from
+[Evo-Trait-Data](https://github.com/AleAliSousa/Evo-Trait-Data): our compilation of the data is under CC BY 4.0, and values taken from published
+sources keep their own terms (see `LICENSING.md` and `THIRD_PARTY.md` in that repository). The reviewed public neuron-method projection in
+`data/neuron_methods_public/` follows the same rule: our curation is CC BY 4.0, the published values stay the original authors'.
+
 ## Deploying to the web
 
 TraitExplorer has its own shinyapps.io app, separate from `evo-trait-data` (the Evo-Trait-Data repo's app, https://alealisousa.shinyapps.io/evo-trait-data/). Deployment uploads app code (`app.R`, `data_layer.R`, `neuron_methods.R`, `structure_reconcile.R`, `config.R`) and, only when the approval manifest verifies, the exact reviewed public projection CSVs plus that manifest. The full restricted audit directory is never uploaded. With no approved projection, the deployed app has no Neuron methods tab. Public trait data still comes from GitHub at runtime, so a pure public-trait-data change needs no redeploy; a change to the approved neuron-method projection does.
