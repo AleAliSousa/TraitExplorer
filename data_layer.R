@@ -387,7 +387,7 @@ load_specimen_system <- function(tree, force = FALSE) {
     "Kochiyama et al. 2018 (Fossil Specimens Text)" =
       "Kochiyama_etal_2018/Kochiyama_etal_2018_FossilSpecimensText.csv",
     "Weaver 2001 (Table A-15 Fossils & Extant)" = "Weaver__2001/Weaver__2001_TableA-15.csv",
-    "Barger et al. 2007 (Table 1 - Ape Amygdala)" = "Barger_etal_2007/Barger_etal_2007_Table1.csv",
+    "Barger et al. 2007 (Table 1 - Ape Amygdala)" = "Barger_etal_2007/Barger_etal_2007_TABLE1.csv",
     "Collins et al. 2016 (Table 1 - Chimpanzee Cortex)" = "Collins_etal_2016/Collins_etal_2016_Table1.csv",
     "Armstrong 1979 (Specimen Crosswalk)" = "Armstrong__1979/Armstrong__1979_specimen_crosswalk.csv",
     # Fobbs & Johnson 2011 catalogs the NMHM/AFIP-held collections; these are
